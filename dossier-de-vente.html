@@ -94,7 +94,9 @@ table.pt th{color:var(--mut);font-weight:600}.dot{display:inline-block;width:10p
 .box{border-radius:10px;padding:10px 13px;margin:10px 0;border-left:5px solid}.box b.h{display:block;font-size:13px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:3px}
 .box.cas{background:#12304a;border-color:#4aa3e8}.box.cas b.h{color:#7cc0f5}.box.ret{background:#103b25;border-color:var(--green)}.box.ret b.h{color:var(--green)}.box.vig{background:#3a2c0c;border-color:var(--amber)}.box.vig b.h{color:var(--amber)}
 #top .btn.sm{min-height:32px}
-@media print{#top,.foot,#toast{display:none!important}#app{position:static;padding:0}body,html{background:#fff;color:#000}.card{background:#fff;border:2px solid #0e8f84;box-shadow:none;color:#000}.mut{color:#444}.big{color:#0e8f84}.lb td{border-color:#999}}
+@media print{.noprint{display:none!important}.jr{break-inside:avoid}h3{color:#0e8f84}.ok-t{color:#1f7a41}.ko-t{color:#b3261e}#top,.foot,#toast{display:none!important}#app{position:static;padding:0}body,html{background:#fff;color:#000}.card{background:#fff;border:2px solid #0e8f84;box-shadow:none;color:#000}.mut{color:#444}.big{color:#0e8f84}.lb td{border-color:#999}}
+
+.jr{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.jr ul{margin:4px 0 0;padding-left:20px}.jr li{margin:1px 0}
 </style></head><body>
 <div id="top" hidden></div><div id="app"></div><div id="ov"></div>
 <script>
@@ -187,6 +189,7 @@ function map(){topbar();const n=C.steps.length;
    b.disabled=!open;if(!open)b.style.opacity=.5;b.onclick=()=>lesson(i,0);$('#lst',w).append(b)});
   const fo=S.unlocked>=n;const fb=el('button','ord'+(S.end?' ok':fo?' sel':''),'<span class="n">'+(S.end?'🏆':fo?'★':'🔒')+'</span><span style="flex:1"><b>Épreuve finale</b><br><span class="mut small">'+(S.end?'Réussie : '+S.fBest+' % — voir mon attestation':fo?C.final.n+' exercices tirés dans tout le parcours — '+Math.round(C.final.pass*100)+' % requis':'Verrouillée : validez toutes les étapes')+'</span></span>');
   fb.disabled=!fo;if(!fo)fb.style.opacity=.5;fb.onclick=()=>S.end?attest():finalIntro();$('#lst',w).append(fb);
+  const rd=el('button','btn sm','📄 Mon rendu PDF');rd.style.margin='14px 8px 0 0';rd.onclick=()=>rendu();w.firstChild.append(rd);
   const r=el('button','btn sm ghost','Recommencer à zéro');r.style.marginTop='14px';r.onclick=()=>{if(confirm('Effacer toute votre progression ?')){localStorage.removeItem(KEY);S=null;topbar();home()}};w.firstChild.append(r)}
 
 /* ================= cours ================= */
@@ -217,8 +220,11 @@ function runSet(tasks,title,onDone){let k=0;const res=[];const seedBase=S.name+D
    wid=W[t.type](t,RNG(seed),{submit:next,seed,quiet:true});$('#wz',w).append(wid.el);
    if(!wid.auto){const b=el('button','btn','Valider ma réponse');b.onclick=next;foot(b)}}
   show()}
+const TYN={vf:'Vrai ou faux',paires:'Associations',tri:'Classement',ordre:'Remise en ordre',trou:'Texte à compléter',erreurs:'Document à contrôler',dossier:'Étude de cas',num:'Calcul',multi:'Choix multiples',qcm:'Question'};
+const lab=t=>String(t.q||t.ctx||(TYN[t.type]+(t.pairs?' : '+t.pairs.map(p=>p[0]).join(', '):t.items&&t.type==='vf'?' ('+t.items.length+' affirmations) : '+t.items[0][0]:t.parts?' : '+t.parts[0]+'…':''))).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
+function logIt(o){S.log=S.log||[];S.log.push(Object.assign({d:Date.now()},o));save()}
 function check(i){const st=C.steps[i];S.att[i]++;save();
-  runSet(draw(st.pool,st.need,'s'+i),'Validation · '+st.t,res=>{const ok=res.filter(r=>r.f>=.999).length,all=ok===res.length;
+  runSet(draw(st.pool,st.need,'s'+i),'Validation · '+st.t,res=>{const ok=res.filter(r=>r.f>=.999).length,all=ok===res.length;logIt({s:i,a:S.att[i],ok:all?1:0,r:res.map(r=>[lab(r.t),r.f>=.999?1:0])});
    if(all){const stars=S.att[i]===1?3:S.att[i]===2?2:1;S.stars[i]=stars;S.unlocked=Math.max(S.unlocked,i+1);S.lockUntil=0;save();topbar();beep(660,.15);setTimeout(()=>beep(880,.3),160);
     const w=app('<div class="card center pop"><div class="big">'+'★'.repeat(stars)+'<span style="opacity:.25">'+'★'.repeat(3-stars)+'</span></div><h1>Étape validée !</h1><p>'+res.length+' exercices sur '+res.length+', en '+S.att[i]+' tentative'+(S.att[i]>1?'s':'')+'.</p><p class="mut">'+st.win+'</p></div><div class="card"><h3>Ce qu\'il fallait retenir</h3>'+res.map(r=>r.t.x?'<p style="margin:8px 0">✔ '+r.t.x+'</p>':'').join('')+'</div>');
     const b=el('button','btn',i+1<C.steps.length?'Étape suivante →':'Vers l\'épreuve finale →');b.onclick=()=>i+1<C.steps.length?lesson(i+1,0):map();foot(b)}
@@ -232,16 +238,25 @@ function finalIntro(){topbar();const wait=Math.ceil(((S.lockUntil||0)-Date.now()
   const b=el('button','btn alt','Commencer');const back=el('button','btn ghost','← Plan');back.onclick=map;
   if(wait>0){b.disabled=true;const iv=setInterval(()=>{const r=Math.ceil((S.lockUntil-Date.now())/1000);const z=$('#lk');if(!z)return clearInterval(iv);if(r<=0){clearInterval(iv);z.textContent='';b.disabled=false}else z.innerHTML='<span class="ko-t">Nouvelle tentative possible dans '+r+' s.</span>'},500)}
   b.onclick=()=>{S.fAtt++;save();const all=[];C.steps.forEach((st,i)=>st.pool.forEach(t=>all.push(Object.assign({},t,{stp:i}))));
-   runSet(draw(all,C.final.n,'fin'),'Épreuve finale',res=>{const pct=Math.round(res.reduce((a,r)=>a+Math.max(0,r.f),0)/res.length*100);S.fBest=Math.max(S.fBest,pct);
+   runSet(draw(all,C.final.n,'fin'),'Épreuve finale',res=>{const pct=Math.round(res.reduce((a,r)=>a+Math.max(0,r.f),0)/res.length*100);S.fBest=Math.max(S.fBest,pct);logIt({s:-1,a:S.fAtt,ok:pct>=C.final.pass*100?1:0,pct,r:res.map(r=>[lab(r.t),r.f>=.999?1:0])});
     if(pct>=C.final.pass*100){S.end=Date.now();save();beep(660,.15);setTimeout(()=>beep(990,.4),180);attest()}
     else{S.lockUntil=Date.now()+LOCK*1000;save();const weak={};res.forEach(r=>{if(r.f<.999)weak[r.t0.stp]=1});
      app('<div class="card center pop"><h1>Encore un effort</h1><div class="big" style="color:var(--red)">'+pct+' %</div><p>Il faut '+Math.round(C.final.pass*100)+' %. Étapes à retravailler :</p><p><b>'+Object.keys(weak).map(i=>C.steps[i].t).join('<br>')+'</b></p></div>');
      const b2=el('button','btn','Retour au plan');b2.onclick=map;foot(b2)}})};foot(back,b)}
-function attest(){topbar();const d=new Date(S.end);const stars=S.stars.reduce((a,b)=>a+b,0),max=C.steps.length*3;const att=S.att.reduce((a,b)=>a+b,0);
-  const code=hash([S.name,C.id,S.att.join('.'),S.fBest,S.fAtt,d.toDateString()].join('|')).toString(36).toUpperCase();
-  app('<div class="card pop att"><div class="center"><div class="mut">CABINET VASSEUR · UFA — parcours en autonomie</div><h1>Attestation de réussite</h1><p style="font-size:20px"><b>'+esc(S.name)+'</b></p><p>a validé le parcours<br><b>'+C.title+'</b></p><p>le '+d.toLocaleDateString('fr-FR')+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</p><div class="big">'+S.fBest+' %</div><p class="mut">épreuve finale ('+S.fAtt+' tentative'+(S.fAtt>1?'s':'')+') · '+stars+' étoiles sur '+max+' · temps de travail '+mmss(S.time)+' min</p></div>'+
-   '<table class="lb">'+C.steps.map((st,i)=>'<tr><td>'+st.t+'</td><td class="r">'+S.att[i]+' tentative'+(S.att[i]>1?'s':'')+'</td><td class="r">'+'★'.repeat(S.stars[i])+'☆'.repeat(3-S.stars[i])+'</td></tr>').join('')+'</table><p class="mut small center">Code de contrôle : '+code+'</p></div>');
-  const p=el('button','btn','Imprimer / enregistrer en PDF');p.onclick=()=>window.print();const m=el('button','btn ghost','Revoir le cours');m.onclick=map;foot(m,p)}
+function attest(){rendu()}
+function rendu(){topbar();const fin=!!S.end,now=new Date(),d=fin?new Date(S.end):now;const stars=S.stars.reduce((a,b)=>a+b,0),max=C.steps.length*3;
+  const dt=x=>new Date(x).toLocaleDateString('fr-FR')+' à '+new Date(x).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  const code=hash([S.name,C.id,S.att.join('.'),S.fBest,S.fAtt,(S.log||[]).length,S.unlocked].join('|')).toString(36).toUpperCase();
+  const lg=S.log||[];
+  app('<div class="card pop att"><div class="center"><div class="mut">CABINET VASSEUR · UFA — parcours en autonomie</div><h1>'+(fin?'Attestation de réussite':'Rendu de travail (parcours en cours)')+'</h1><p style="font-size:20px"><b>'+esc(S.name)+'</b></p><p><b>'+C.title+'</b></p>'+
+   (fin?'<p>Parcours validé le '+dt(S.end)+'</p><div class="big">'+S.fBest+' %</div><p class="mut">épreuve finale ('+S.fAtt+' tentative'+(S.fAtt>1?'s':'')+')</p>':'<p>État au '+dt(now)+' : <b>'+Math.min(S.unlocked,C.steps.length)+' étape(s) validée(s) sur '+C.steps.length+'</b>'+(S.fAtt?' · épreuve finale : meilleur résultat '+S.fBest+' %':'')+'</p>')+
+   '<p class="mut">Début du travail : '+dt(S.start)+' · temps de travail effectif : '+Math.floor((S.time||0)/60)+' min · '+stars+' étoiles sur '+max+'</p></div>'+
+   '<h3>Synthèse par étape</h3><table class="lb"><tr><td><b>Étape</b></td><td class="r"><b>Statut</b></td><td class="r"><b>Tentatives</b></td><td class="r"><b>Étoiles</b></td></tr>'+C.steps.map((st,i)=>'<tr><td>'+(i+1)+'. '+st.t+'</td><td class="r">'+(i<S.unlocked?'validée':S.att[i]?'en cours':'non commencée')+'</td><td class="r">'+S.att[i]+'</td><td class="r">'+'★'.repeat(S.stars[i])+'☆'.repeat(3-S.stars[i])+'</td></tr>').join('')+'</table>'+
+   '<h3 style="margin-top:14px">Journal détaillé des validations</h3>'+(lg.length?lg.map(e=>'<div class="jr"><b>'+dt(e.d)+' — '+(e.s<0?'Épreuve finale':'Étape '+(e.s+1)+' · '+C.steps[e.s].t)+' — tentative n° '+e.a+' : '+(e.ok?'<span class="ok-t">réussie</span>':'<span class="ko-t">non validée</span>')+(e.pct!=null?' ('+e.pct+' %)':'')+'</b><ul>'+e.r.map(x=>'<li>'+(x[1]?'✔':'✘')+' '+esc(x[0])+'</li>').join('')+'</ul></div>').join(''):'<p class="mut small">Aucune validation tentée pour le moment.</p>')+
+   '<p class="mut small center">Code de contrôle : '+code+' · document généré le '+dt(now)+'</p></div>'+
+   (fin&&!S.printed?'<div class="card center noprint" style="border-color:var(--amber)"><h2>Dernière étape obligatoire</h2><p>Enregistrez ce rendu au format PDF et remettez-le à votre formateur. Le parcours n\'est considéré comme terminé qu\'une fois le rendu transmis.</p></div>':''));
+  const p=el('button','btn alt','Imprimer / enregistrer en PDF');p.onclick=()=>{S.printed=(S.printed||0)+1;save();window.print();setTimeout(rendu,800)};
+  const m=el('button','btn ghost','← Plan');m.onclick=map;if(fin&&!S.printed)foot(p);else foot(m,p)}
 home();
 
 </script></body></html>
