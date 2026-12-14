@@ -94,7 +94,7 @@ table.pt th{color:var(--mut);font-weight:600}.dot{display:inline-block;width:10p
 .box{border-radius:10px;padding:10px 13px;margin:10px 0;border-left:5px solid}.box b.h{display:block;font-size:13px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:3px}
 .box.cas{background:#12304a;border-color:#4aa3e8}.box.cas b.h{color:#7cc0f5}.box.ret{background:#103b25;border-color:var(--green)}.box.ret b.h{color:var(--green)}.box.vig{background:#3a2c0c;border-color:var(--amber)}.box.vig b.h{color:var(--amber)}
 #top .btn.sm{min-height:32px}
-@media print{.noprint{display:none!important}.jr{break-inside:avoid}h3{color:#0e8f84}.ok-t{color:#1f7a41}.ko-t{color:#b3261e}#top,.foot,#toast{display:none!important}#app{position:static;padding:0}body,html{background:#fff;color:#000}.card{background:#fff;border:2px solid #0e8f84;box-shadow:none;color:#000}.mut{color:#444}.big{color:#0e8f84}.lb td{border-color:#999}}
+@media print{.les table th{background:#0e8f84;color:#fff}.les td{border-color:#999}.box,.ctx{background:#f3f7f8!important;color:#000}.doc{box-shadow:none;border:1px solid #999}h2{color:#0B3C42}.noprint{display:none!important}.jr{break-inside:avoid}h3{color:#0e8f84}.ok-t{color:#1f7a41}.ko-t{color:#b3261e}#top,.foot,#toast{display:none!important}#app{position:static;padding:0}body,html{background:#fff;color:#000}.card{background:#fff;border:2px solid #0e8f84;box-shadow:none;color:#000}.mut{color:#444}.big{color:#0e8f84}.lb td{border-color:#999}}
 
 .jr{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.jr ul{margin:4px 0 0;padding-left:20px}.jr li{margin:1px 0}
 </style></head><body>
@@ -257,6 +257,27 @@ function rendu(){topbar();const fin=!!S.end,now=new Date(),d=fin?new Date(S.end)
    (fin&&!S.printed?'<div class="card center noprint" style="border-color:var(--amber)"><h2>Dernière étape obligatoire</h2><p>Enregistrez ce rendu au format PDF et remettez-le à votre formateur. Le parcours n\'est considéré comme terminé qu\'une fois le rendu transmis.</p></div>':''));
   const p=el('button','btn alt','Imprimer / enregistrer en PDF');p.onclick=()=>{S.printed=(S.printed||0)+1;save();window.print();setTimeout(rendu,800)};
   const m=el('button','btn ghost','← Plan');m.onclick=map;if(fin&&!S.printed)foot(p);else foot(m,p)}
-home();
+/* ================= accès formateur ================= */
+function ansHtml(t,r){if(t.gen)t=Object.assign({},t,t.gen(r));const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';let h=(t.ctx?'<div class="ctx">'+t.ctx+'</div>':'')+(t.q?'<p><b>'+t.q+'</b></p>':'');
+  if(t.type==='qcm')h+=li(t.o.map((o,i)=>i?'<span class="mut">✘ '+o+'</span>':'<span class="ok-t">✔ '+o+'</span>'));
+  else if(t.type==='multi')h+=li(t.o.map(o=>o[1]?'<span class="ok-t">✔ '+o[0]+'</span>':'<span class="mut">✘ '+o[0]+'</span>'));
+  else if(t.type==='vf')h+=li(t.items.map(o=>o[0]+' — <b class="'+(o[1]?'ok-t':'ko-t')+'">'+(o[1]?'VRAI':'FAUX')+'</b>'));
+  else if(t.type==='tri')h+=li(t.items.map(o=>o[0]+' → <b class="ok-t">'+t.bins[o[1]]+'</b>'));
+  else if(t.type==='ordre')h+='<ol>'+t.items.map(o=>'<li>'+o+'</li>').join('')+'</ol>';
+  else if(t.type==='num')h+='<p>Réponse attendue : <b class="ok-t">'+String(Math.round(t.a*100)/100).replace('.',',')+' '+(t.unit||'')+'</b></p>';
+  else if(t.type==='erreurs')h+='<p class="mut small">'+(t.title||'')+'</p>'+li(t.segs.map(o=>o[1]?'<span class="ko-t">✘ à repérer :</span> '+o[0]:'<span class="mut">ligne correcte :</span> '+o[0]));
+  else if(t.type==='paires')h+=li(t.pairs.map(o=>o[0]+' ↔ <b class="ok-t">'+o[1]+'</b>'));
+  else if(t.type==='trou')h+='<p>'+t.parts.map(x=>typeof x==='string'?x:'<b class="ok-t">['+x[0]+']</b>').join('')+'</p>';
+  else if(t.type==='dossier')h+=(t.docs||[]).map(d=>'<div class="doc" style="margin:6px 0">'+d.h+'</div>').join('')+t.steps.map((st,k)=>'<div class="jr"><b>Sous-étape '+(k+1)+'</b>'+ansHtml(st,r)+'</div>').join('');
+  return h+(t.x?'<p class="mut small">À retenir : '+t.x+'</p>':'')}
+function profView(){document.body.style.userSelect='text';['copy','contextmenu'].forEach(ev=>document.addEventListener(ev,e=>e.stopImmediatePropagation(),true));
+  if(prompt('Code formateur ?')!=='2026'){document.body.innerHTML='<p style="padding:30px;color:#fff">Accès refusé.</p>';return}
+  $('#top').hidden=true;const a=$('#app');a.style.top='0';const r=RNG('prof');let n=0;
+  const w=app('<div class="card"><div class="mut">ACCÈS FORMATEUR — ne pas diffuser aux apprentis</div><h1>'+C.title+'</h1><p>Cours complet et corrigé de toutes les validations ('+C.steps.reduce((x,st)=>x+st.pool.length,0)+' exercices). À chaque validation, l\'apprenti reçoit '+C.steps[0].need+' exercices tirés au sort dans la réserve de l\'étape et doit tous les réussir. Épreuve finale : '+C.final.n+' exercices tirés dans tout le parcours, '+Math.round(C.final.pass*100)+' % requis. Les exercices marqués « valeurs variables » changent de chiffres à chaque tentative : la réponse affichée est un exemple.</p><div class="noprint"><button class="btn sm" id="pp">Imprimer / enregistrer en PDF</button> <button class="btn sm ghost" id="pt">Tester le parcours, tout débloqué</button></div></div>'+
+   C.steps.map((st,i)=>'<div class="card"><h2>Étape '+(i+1)+' — '+st.t+'</h2><div class="ctx">'+st.scene+' — '+st.who+'</div>'+st.fiches.map(f=>'<h3 style="margin-top:14px">'+f.t+'</h3><div class="les">'+f.h+'</div>').join('')+
+    '<h2 style="margin-top:18px;color:var(--amber)">Validation de l\'étape '+(i+1)+' — réserve de '+st.pool.length+' exercices</h2>'+st.pool.map(t=>'<div class="jr"><b>Exercice '+(++n)+' · '+TYN[t.type]+(t.gen?' · valeurs variables':'')+' · fiche « '+st.fiches[t.ref||0].t+' »</b>'+ansHtml(t,r)+'</div>').join('')+'</div>').join(''));
+  $('#pp').onclick=()=>window.print();
+  $('#pt').onclick=()=>{S={name:'Formateur (test)',start:Date.now(),time:0,unlocked:C.steps.length,att:C.steps.map(()=>0),stars:C.steps.map(()=>0),seen:{},fAtt:0,fBest:0,end:0};a.style.top='';toast('Mode test : tout est débloqué, rien n\'est enregistré comme un élève.');map()}}
+if(QS.has('prof'))profView();else home();
 
 </script></body></html>
